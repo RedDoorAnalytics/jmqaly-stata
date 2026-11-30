@@ -116,13 +116,13 @@ It needs `survsim` (`ssc install survsim`) as well as `merlin` and `jmqaly`,
 and takes about a minute. The core of it is:
 
 ```stata
-merlin	(stime trt M1[id] M2[id]					///
-		, family(rp, df(1) failure(event)) timevar(stime))	///
-	(logit_qol trt rcs(time, df(3)) rcs(time, df(3))#trt		///
-		M1[id]@1 time#M2[id]@1					///
-		, family(gaussian) timevar(time))			///
-	, covariance(unstructured) technique(bfgs)			///
-	restartvalues(M1 `var_M1' M2 `var_M2')
+merlin (stime trt M1[id] M2[id]                               ///
+           , family(rp, df(1) failure(event)) timevar(stime)) ///
+       (logit_qol trt rcs(time, df(3)) rcs(time, df(3))#trt   ///
+           M1[id]@1 time#M2[id]@1                             ///
+           , family(gaussian) timevar(time))                  ///
+       , covariance(unstructured) technique(bfgs)             ///
+       restartvalues(M1 `var_M1' M2 `var_M2')
 
 range tvar 0 10 101
 jmqaly qaly, at1(trt 1) at2(trt 0) timevar(tvar) ci transform
