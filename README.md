@@ -43,8 +43,12 @@ remaining" is a statement a reader can check; "integrated to infinity" is not.
 
 ## Install
 
+From the Red Door Analytics website, with `merlin` pinned to the version
+`jmqaly` is built against:
+
 ```stata
-net install jmqaly, from("https://raw.githubusercontent.com/RedDoorAnalytics/jmqaly-stata/main/")
+net install merlin, from("https://reddooranalytics.se/install/stata/merlin/2.5.0/")
+net install jmqaly, from("https://reddooranalytics.se/install/stata/jmqaly/1.6.5/")
 ```
 
 To run this development tree instead, put it on the adopath and index the
@@ -85,6 +89,57 @@ display "integrated to " r(horizon) ", with " r(remaining) " of the total remain
 
 See `help jmqaly` for the full syntax.
 
+## Example analysis
+
+[`examples/jmqaly_example.do`](examples/jmqaly_example.do) is a complete,
+reproducible analysis on simulated data. It follows the simulated example of
+the paper above, restricted to quality of life and survival:
+
+- 1,000 patients randomised 1:1 to treatment or control, with quality of life
+  measured at baseline and then every 6 to 18 months, and administrative
+  censoring at 10 years;
+- logit quality of life follows a cubic trajectory over time that differs by
+  arm, with a random intercept and slope;
+- survival is Weibull, with a log hazard ratio for treatment of -0.5, and
+  depends on the quality of life random intercept and slope.
+
+It fits the joint model with `merlin`, then uses `jmqaly` to estimate the
+restricted QALY in each arm and the difference between them, with 95%
+confidence intervals, alongside marginal survival and restricted mean survival
+time. Run it from the root of this repository:
+
+```stata
+do examples/jmqaly_example.do
+```
+
+It needs `survsim` (`ssc install survsim`) as well as `merlin` and `jmqaly`,
+and takes about a minute. The core of it is:
+
+```stata
+merlin	(stime trt M1[id] M2[id]					///
+		, family(rp, df(1) failure(event)) timevar(stime))	///
+	(logit_qol trt rcs(time, df(3)) rcs(time, df(3))#trt		///
+		M1[id]@1 time#M2[id]@1					///
+		, family(gaussian) timevar(time))			///
+	, covariance(unstructured) technique(bfgs)			///
+	restartvalues(M1 `var_M1' M2 `var_M2')
+
+range tvar 0 10 101
+jmqaly qaly, at1(trt 1) at2(trt 0) timevar(tvar) ci transform
+```
+
+Restricted QALYs (95% confidence interval):
+
+| Horizon (years) | Treated | Control | Difference |
+|---:|---|---|---|
+| 2  | 0.910 (0.893, 0.927) | 0.865 (0.847, 0.883) | 0.045 (0.023, 0.068) |
+| 5  | 1.809 (1.757, 1.860) | 1.572 (1.522, 1.622) | 0.236 (0.172, 0.301) |
+| 10 | 2.543 (2.433, 2.654) | 1.982 (1.892, 2.073) | 0.561 (0.426, 0.696) |
+
+![Restricted QALYs by arm](examples/output/qaly.png)
+
+![Difference in restricted QALYs, treated minus control](examples/output/qaly_diff.png)
+
 ## Scope
 
 - The survival function is resolved from the fitted family, so any survival
@@ -117,6 +172,7 @@ See `help jmqaly` for the full syntax.
     mata/         the mata source
     build/        buildmlib.do, which compiles mata/ into ljmqaly.mlib
     testing/      an end-to-end example, run from the repo root
+    examples/     a worked example analysis on simulated data, and its figures
 
 ## Building
 
